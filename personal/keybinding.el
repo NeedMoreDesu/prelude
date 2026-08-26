@@ -37,7 +37,8 @@
 
 (load-library 'macos-related)
 (global-set-key [M-return] 'macos-finder-here)
-(global-set-key [H-M-return] 'macos-terminal-here)
+(global-set-key [H-M-return] 'macos-cmux-here)   ; cmd+option+enter -> cmux current folder
+(global-set-key [H-S-return] 'macos-terminal-here) ; cmd+shift+enter -> Terminal here
 
 (load-library 'company)
 (load-library 'auto-complete)
