@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;; Allow automatically handing of created/expired meta data.
 (require 'org-expiry)
 

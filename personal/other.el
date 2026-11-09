@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (require 'load-library)
 
 (setq kill-ring-max 300)

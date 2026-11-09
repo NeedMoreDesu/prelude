@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; json-pretty-print.el --- JSON pretty-printing functions
 
 ;; Copyright (C) 2012 Ryan Crum

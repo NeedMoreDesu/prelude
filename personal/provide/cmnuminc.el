@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun forward-number()
   (interactive)
   (while (looking-at "[0-9]") (forward-char))

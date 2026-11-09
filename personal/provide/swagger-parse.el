@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun swagger-parse ()
   (interactive)
   (save-excursion (replace-regexp "^\\([ 	]*\\)\\(\\w+\\)[ 	]*string($date-time)$" "\\1var \\2: Date?"))

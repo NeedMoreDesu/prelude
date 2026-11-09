@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defvar kmacro-loop-count 0)
 (defun kmacro-if-not-in-loop (orig-fun &rest args)
   (if (= kmacro-loop-count 0)

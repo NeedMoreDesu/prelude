@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun try-keys()
   "Used to learn keys or key-combinations in some mode. Just passes every key combination to `describe-key-briefly'. Quit with C-g or ESC ESC ESC"
   (interactive)

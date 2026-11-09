@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defvar toggle-spacing-state 0)
 
 (defun point-at-left-edge-of-current-whitespace ()

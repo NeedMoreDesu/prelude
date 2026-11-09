@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defvar insert-with-replacement-template "")
 
 (defun insert-with-replacement-set-template (text)

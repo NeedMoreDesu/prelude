@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (require 'json-pretty-print)
 
 (defvar paste-into-temp-buffer-prefix "temp-buffer-")

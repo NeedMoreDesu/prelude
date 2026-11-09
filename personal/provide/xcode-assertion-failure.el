@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun xcode-assertion-failure-cleanup ()
   (interactive)
   (goto-char (point-min))

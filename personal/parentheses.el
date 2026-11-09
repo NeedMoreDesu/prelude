@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (require 'paren)
 
 (show-paren-mode t)

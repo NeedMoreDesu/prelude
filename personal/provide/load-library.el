@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun load-library (name)
   (unless (require name nil 'noerror)
     (unless (ignore-errors (package-install name))

@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun selection-or-line-bounds (&optional use-selection)
   (if (or use-selection (region-active-p))
     (progn

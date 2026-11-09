@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun git-diff-till-branch (branch author)
   (interactive "sTill branch (default: master): \nsAuthor (can be blank): ")
   (shell-command

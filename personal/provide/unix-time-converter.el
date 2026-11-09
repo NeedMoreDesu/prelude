@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun unix-time-convert (arg)
   (format-time-string "%Y-%m-%d %H:%M:%S" (seconds-to-time arg)))
 

@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; MACOS
 (defun macos-terminal-here ()
   (interactive)

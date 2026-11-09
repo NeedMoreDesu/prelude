@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defmacro kill-with-fire (&rest worthless-modes)
   (if worthless-modes
     `(progn (advice-add #',(car worthless-modes) :before-until (lambda (&rest args) t))

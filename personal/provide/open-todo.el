@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (require 'toggle-spacing)
 (require 'org)
 

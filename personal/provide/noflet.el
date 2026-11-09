@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; noflet.el --- locally override functions
 
 ;; Copyright (C) 2013  Nic Ferrier
