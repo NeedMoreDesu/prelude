@@ -40,3 +40,6 @@ ac-comphist.dat
 
 # tree-sitter grammars installed by treesit
 tree-sitter/
+
+# Forge (prelude-forge) local cache database
+forge-database.sqlite
