@@ -46,13 +46,15 @@
 (load-library 'string-inflection)
 
 ;;; make left alt be free alt - not emacs meta key
-(setq ns-alternate-modifier nil)
-(setq ns-right-alternate-modifier 'meta)
+(when (eq system-type 'darwin)
+  (setq ns-alternate-modifier nil)
+  (setq ns-right-alternate-modifier 'meta))
 
 (add-to-list 'auto-mode-alist '("\\.pac\\'" . javascript-mode))
 
 ;;; maximize window for macos on emacs start
-(set-frame-parameter nil 'fullscreen 'maximized)
+(when (eq system-type 'darwin)
+  (set-frame-parameter nil 'fullscreen 'maximized))
 
 (load-library 'reverse-im)
 (reverse-im-activate '("russian-computer" "ukrainian-computer"))

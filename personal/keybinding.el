@@ -1,7 +1,8 @@
 ;; -*- lexical-binding: t; -*-
 (require 'load-library)
 
-(setq mac-right-command-modifier 'hyper)
+(when (eq system-type 'darwin)
+  (setq mac-right-command-modifier 'hyper))
 
 (defun dired-here ()
   (interactive)
@@ -36,10 +37,11 @@
 (load-library 'full-indent)
 (global-set-key (kbd "H-, H-,") 'full-indent)
 
-(load-library 'macos-related)
-(global-set-key [M-return] 'macos-finder-here)
-(global-set-key [H-M-return] 'macos-cmux-here)   ; cmd+option+enter -> cmux current folder
-(global-set-key [H-S-return] 'macos-terminal-here) ; cmd+shift+enter -> Terminal here
+(when (eq system-type 'darwin)
+  (load-library 'macos-related)
+  (global-set-key [M-return] 'macos-finder-here)
+  (global-set-key [H-M-return] 'macos-cmux-here)   ; cmd+option+enter -> cmux current folder
+  (global-set-key [H-S-return] 'macos-terminal-here)) ; cmd+shift+enter -> Terminal here
 
 (load-library 'company)
 (load-library 'auto-complete)
