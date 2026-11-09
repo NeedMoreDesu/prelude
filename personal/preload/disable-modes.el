@@ -12,4 +12,10 @@
 (kill-with-fire global-undo-tree-mode undo-tree-mode)
 ;; Plz no, I want my arrow navigation
 (kill-with-fire windmove-default-keybindings)
+;; Don't let the welcome screen steal focus on startup; render it in the
+;; background so it's still available via M-x prelude-welcome.
 (setq prelude-welcome-screen nil)
+(add-hook 'emacs-startup-hook
+  (lambda ()
+    (unless (prelude-welcome--file-args-p)
+      (ignore (prelude-welcome--render)))))
