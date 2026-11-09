@@ -24,6 +24,7 @@ if [ -n \"$id\" ]; then
   sleep 0.2
   seance ctl --workspace \"$id\" send \"cd " dir "\"
   seance ctl --workspace \"$id\" send-key enter
+  seance ctl select-workspace \"$id\"
 fi"))))
 
 (provide 'linux-related)
