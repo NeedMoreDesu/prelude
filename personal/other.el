@@ -73,3 +73,34 @@
 (load-library 'vlf-setup)
 
 (setq dired-listing-switches "-lat") ; dired sort by date as default
+
+;;; auto-complete: repair ac-source-abbrev, which Emacs 31 broke.
+;;
+;; WHEN: 2026-11-09, found while wiring up the Cmd->s- prefix
+;; (nixos_config/emacs_plans.md) and looking for a usable completion key.
+;; H-i (auto-complete) appeared to do nothing; *Messages* was flooded with
+;;   append: Wrong type argument: sequencep, #<obarray n=1>
+;;   Error running timer `ac-update-greedy' / `ac-show-menu'
+;;
+;; WHY: abbrev tables are obarrays, and Emacs 31 changed `vconcat' to reject
+;; obarrays (it now signals sequencep). auto-complete's ac-source-abbrev
+;; builds its candidates with
+;;   (vconcat local-abbrev-table global-abbrev-table)
+;; so that source signals every time AC computes candidates, which aborts the
+;; whole update pass -- hence no popup at all, not just no abbrevs.
+;; Reproduced per-source with `ac-candidates-1': only abbrev failed.
+;;
+;; INTENT: keep abbrev completion instead of dropping ac-source-abbrev from
+;; ac-sources, by collecting names with `mapatoms', which still accepts
+;; obarrays. This is a local workaround for an upstream bug: delete it once
+;; auto-complete stops using vconcat on abbrev tables.
+(defun my-ac-abbrev-candidates ()
+  "All abbrev names from the local and global abbrev tables."
+  (let ((names '()))
+    (dolist (table (list local-abbrev-table global-abbrev-table))
+      (mapatoms (lambda (sym) (push (symbol-name sym) names)) table))
+    (delete-dups names)))
+
+(eval-after-load 'auto-complete
+  '(setf (alist-get 'candidates ac-source-abbrev)
+         (quote my-ac-abbrev-candidates)))
