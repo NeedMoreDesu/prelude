@@ -12,3 +12,4 @@
 (kill-with-fire global-undo-tree-mode undo-tree-mode)
 ;; Plz no, I want my arrow navigation
 (kill-with-fire windmove-default-keybindings)
+(setq prelude-welcome-screen nil)
