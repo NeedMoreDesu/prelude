@@ -52,9 +52,7 @@
 
 (add-to-list 'auto-mode-alist '("\\.pac\\'" . javascript-mode))
 
-;;; maximize window for macos on emacs start
-(when (eq system-type 'darwin)
-  (set-frame-parameter nil 'fullscreen 'maximized))
+(set-frame-parameter nil 'fullscreen 'maximized)
 
 (load-library 'reverse-im)
 (reverse-im-activate '("russian-computer" "ukrainian-computer"))
