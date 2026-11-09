@@ -50,20 +50,54 @@
   (global-set-key [H-S-return] 'linux-terminal-here))
 
 (when (eq system-type 'gnu/linux)
-  ;; xremap (see nixos_config/emacs_plans.md) turns Cmd+<key> in Emacs into
-  ;; the two-event sequence <XF86Launch5> <key>. Binding <XF86Launch5> in
-  ;; function-key-map to event-apply-super-modifier (the command behind
-  ;; C-x @ s) makes it read the following event and apply Super to it,
-  ;; so Cmd+X arrives as a native s-X. Covers letters, digits, F1-F12,
-  ;; symbols and return/backspace/delete; shift variants become S-s-<key>.
+  ;; Cmd as a Super prefix, per application, with no XKB option involved.
+  ;;
+  ;; xremap's emacs blocks (matched on WM_CLASS "emacs", so this is Emacs
+  ;; only) do two things:
+  ;;   modmap: Super_L -- the physical Cmd key -- becomes F13, and Cmd keeps
+  ;;           acting as a virtual modifier for the keymap below.
+  ;;   keymap: every F13-<key> is rewritten to the two-event sequence
+  ;;           [F14 <key>]. F14 is evdev KEY_F14 (184), which reaches X as
+  ;;           keycode 192, i.e. the keysym XF86Launch5; <key> follows as a
+  ;;           separate, unmodified event.
+  ;;
+  ;; Binding <XF86Launch5> in function-key-map to event-apply-super-modifier
+  ;; -- the command behind C-x @ s -- makes Emacs read that next event and
+  ;; apply Super to it, so Cmd+X lands as a native s-X. tab and grave are
+  ;; missing from the xremap keymap because keyd consumes them upstream;
+  ;; Cmd+space is left alone as the run dialog; arrows fall through to
+  ;; xremap's generic block. Shift survives the remap, so Cmd+Shift+X
+  ;; arrives as S-s-<uppercase/symbol-shifted-key>.
   (define-key function-key-map (kbd "<XF86Launch5>") 'event-apply-super-modifier)
-  ;; Cmd+<key> is now s-<key>, so drop the s- bindings Prelude installs that
-  ;; we don't want (keeping s-p projectile and s-m magit).
+
+  ;; Prelude's s- chords are Mac muscle-memory leftovers from before this
+  ;; prefix existed. Drop the ones that aren't useful here, keeping
+  ;; s-p (projectile) and s-m (magit).
   (dolist (key (list "s-w" "s-y" "s-," "s-."))
     (global-unset-key (kbd key)))
   (eval-after-load 'prelude-core
     '(dolist (key (list "s-/" "s-j" "s-k" "s-o" "s-r"))
-       (define-key prelude-mode-map (kbd key) nil))))
+       (define-key prelude-mode-map (kbd key) nil)))
+
+  ;; With those gone the s- space is ours, so fill it with the Cmd chords
+  ;; the fingers already expect from macOS.
+  (dolist (binding
+           '(("s-a" . mark-whole-buffer)         ; Select All
+             ("s-c" . kill-ring-save)            ; Copy
+             ("s-v" . yank)                      ; Paste
+             ("s-x" . kill-region)               ; Cut
+             ("s-z" . undo)                      ; Undo (undo-tree remaps it)
+             ("s-Z" . redo)                      ; Redo, Cmd+Shift+Z
+             ("s-s" . save-buffer)               ; Save
+             ("s-o" . find-file)                 ; Open
+             ("s-w" . kill-this-buffer)          ; Close
+             ("s-t" . tab-new)                   ; New Tab (Emacs 31 tabs)
+             ("s-f" . isearch-forward)           ; Find
+             ("s-g" . isearch-repeat-forward)    ; Find Next
+             ("s-G" . isearch-repeat-backward)   ; Find Previous
+             ("s-r" . query-replace)             ; Find & Replace
+             ("s-R" . query-replace-regexp)))              ; Cmd+Shift+]
+    (global-set-key (kbd (car binding)) (cdr binding))))
 
 (load-library 'company)
 (load-library 'auto-complete)
