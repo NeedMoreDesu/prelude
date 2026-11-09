@@ -36,3 +36,6 @@ var/
 gotools/
 eln-cache/
 ac-comphist.dat
+
+# tree-sitter grammars installed by treesit
+tree-sitter/

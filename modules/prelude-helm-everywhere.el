@@ -1,6 +1,6 @@
-;;; prelude-helm-everywhere.el --- Enable Helm everywhere
+;;; prelude-helm-everywhere.el --- Enable Helm everywhere  -*- lexical-binding: t; -*-
 ;;
-;; Copyright © 2014-2023 Tu, Do Hoang
+;; Copyright © 2014-2026 Tu, Do Hoang
 ;;
 ;; Author: Tu, Do Hoang (tuhdo1710@gmail.com)
 ;; URL: https://github.com/bbatsov/prelude
@@ -32,8 +32,9 @@
 
 ;;; Code:
 (require 'prelude-helm)
-(prelude-require-packages '(helm-descbinds helm-ag))
 (require 'helm-eshell)
+
+(defvar eshell-mode-map)
 
 (global-set-key (kbd "M-x") 'helm-M-x)
 (global-set-key (kbd "C-x C-m") 'helm-M-x)
@@ -50,21 +51,19 @@
 
 (define-key isearch-mode-map (kbd "C-o") 'helm-occur-from-isearch)
 
-;; shell history.
-(define-key shell-mode-map (kbd "C-c C-l") 'helm-comint-input-ring)
-
 ;; use helm to list eshell history
 (add-hook 'eshell-mode-hook
           #'(lambda ()
               (substitute-key-definition 'eshell-list-history 'helm-eshell-history eshell-mode-map)))
 
-(substitute-key-definition 'find-tag 'helm-etags-select global-map)
-
-(helm-descbinds-mode)
 (helm-mode 1)
 
-;; enable Helm version of Projectile with replacment commands
-(helm-projectile-on)
+(when prelude-projectile
+      ;; enable Helm version of Projectile with replacment commands
+      (if (fboundp 'helm-projectile-mode) ; helm-projectile 1.7.0+
+          (helm-projectile-mode +1)
+        (with-suppressed-warnings ((obsolete helm-projectile-on))
+          (helm-projectile-on))))
 
 (provide 'prelude-helm-everywhere)
 ;; prelude-helm-everywhere.el ends here.
