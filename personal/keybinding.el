@@ -49,6 +49,22 @@
   (global-set-key [H-M-return] 'linux-seance-here)
   (global-set-key [H-S-return] 'linux-terminal-here))
 
+(when (eq system-type 'gnu/linux)
+  ;; xremap (see nixos_config/emacs_plans.md) turns Cmd+<key> in Emacs into
+  ;; the two-event sequence <XF86Launch5> <key>. Binding <XF86Launch5> in
+  ;; function-key-map to event-apply-super-modifier (the command behind
+  ;; C-x @ s) makes it read the following event and apply Super to it,
+  ;; so Cmd+X arrives as a native s-X. Covers letters, digits, F1-F12,
+  ;; symbols and return/backspace/delete; shift variants become S-s-<key>.
+  (define-key function-key-map (kbd "<XF86Launch5>") 'event-apply-super-modifier)
+  ;; Cmd+<key> is now s-<key>, so drop the s- bindings Prelude installs that
+  ;; we don't want (keeping s-p projectile and s-m magit).
+  (dolist (key (list "s-w" "s-y" "s-," "s-."))
+    (global-unset-key (kbd key)))
+  (eval-after-load 'prelude-core
+    '(dolist (key (list "s-/" "s-j" "s-k" "s-o" "s-r"))
+       (define-key prelude-mode-map (kbd key) nil))))
+
 (load-library 'company)
 (load-library 'auto-complete)
 (load-library 'fuzzy)
@@ -56,6 +72,7 @@
 (define-key company-active-map [C-tab] 'company-search-candidates)
 (global-set-key (kbd "H-i") 'auto-complete)
 (global-set-key (kbd "H-M-i") 'complete-symbol)
+(global-set-key (kbd "H-<tab>") 'hippie-expand)
 
 (load-library 'close-open-paren)
 (global-set-key (kbd "H-[") 'close-open-paren-left)
