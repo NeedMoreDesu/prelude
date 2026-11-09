@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;;; ido-preview.el --- commands for viewing current option contests before opening
 ;;
 ;; Copyright 2012 Horishnii Oleksii
@@ -51,10 +52,9 @@
 
 (require 'noflet)
 
-(defun ido-preview-cond()
-  "Function using lot of dynamic variables inside.
-Return string.
-The general rule: (car ido-matches) - item we are watching here."
+(defun ido-preview-cond (file)
+  "Return a string with the content of the current ido item.
+FILE is the file name (or nil) derived from the current match."
   (cond
     ((and file
        (file-exists-p file)
@@ -111,7 +111,7 @@ scroll the window of possible completions."
           (with-current-buffer " *preview-ido*"
             (text-mode)
             (erase-buffer)
-            (insert (ido-preview-cond))
+            (insert (ido-preview-cond file))
             (ignore-errors (set-auto-mode))))))))
 
 (defun ido-preview-backward(arg)
@@ -152,7 +152,7 @@ scroll the window of possible completions."
           (with-current-buffer " *preview-ido*"
             (text-mode)
             (erase-buffer)
-            (insert (ido-preview-cond))
+            (insert (ido-preview-cond file))
             (ignore-errors (set-auto-mode))))))))
 
 (provide 'ido-preview)

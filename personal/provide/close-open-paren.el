@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 (defun inside-string-q ()
   "Returns non-nil if inside string, else nil.
 Result depends on syntax table's string quote character."
@@ -9,7 +10,7 @@ Result depends on syntax table's string quote character."
 (defun close-open-paren-right (arg)
   (interactive "p")
   (dotimes (k arg)
-    (if-let ((closing (inside-string-q)))
+    (if-let* ((closing (inside-string-q)))
       (insert closing)
       (let (pos closing)
         (if

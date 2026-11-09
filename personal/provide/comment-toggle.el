@@ -1,5 +1,9 @@
+;; -*- lexical-binding: t; -*-
 ;; This buffer is for text that is not saved, and for Lisp evaluation.
 ;; To create a file, visit it with C-x C-f and enter text in its buffer.
+
+(defvar last-comment-toggle-had-region nil
+  "Non-nil when the last `comment-toggle' call operated on a region.")
 
 (defun whole-buffer-as-string ()
   (buffer-substring (point-min) (point-max)))
