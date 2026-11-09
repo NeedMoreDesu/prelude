@@ -16,6 +16,8 @@
 (setq-default indent-tabs-mode nil)
 (setq-default tab-always-indent t)
 (global-display-line-numbers-mode 1)
+(scroll-bar-mode -1)
+(horizontal-scroll-bar-mode -1)
 (setq-default standard-indent 2)
 (setq-default tab-width standard-indent)
 (setq lisp-indent-offset standard-indent)
