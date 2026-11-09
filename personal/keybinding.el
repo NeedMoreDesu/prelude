@@ -43,6 +43,12 @@
   (global-set-key [H-M-return] 'macos-cmux-here)   ; cmd+option+enter -> cmux current folder
   (global-set-key [H-S-return] 'macos-terminal-here)) ; cmd+shift+enter -> Terminal here
 
+(when (eq system-type 'gnu/linux)
+  (load-library 'linux-related)
+  (global-set-key [M-return] 'linux-filemanager-here)
+  (global-set-key [H-M-return] 'linux-seance-here)
+  (global-set-key [H-S-return] 'linux-terminal-here))
+
 (load-library 'company)
 (load-library 'auto-complete)
 (load-library 'fuzzy)
