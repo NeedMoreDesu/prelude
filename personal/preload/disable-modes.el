@@ -9,7 +9,8 @@
 ;; Plz shutup I know what I'm doing.
 (kill-with-fire guru-mode guru-global-mode)
 ;; Buggy, breaks buffers with ease
-(kill-with-fire global-undo-tree-mode undo-tree-mode)
+;; 2026-11-09: un-killed again to see whether it is still a problem on Emacs 31.1
+;; (kill-with-fire global-undo-tree-mode undo-tree-mode)
 ;; Plz no, I want my arrow navigation
 (kill-with-fire windmove-default-keybindings)
 ;; Don't let the welcome screen steal focus on startup; render it in the

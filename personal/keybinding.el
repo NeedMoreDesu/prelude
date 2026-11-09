@@ -58,17 +58,24 @@
   ;;           acting as a virtual modifier for the keymap below.
   ;;   keymap: every F13-<key> is rewritten to the two-event sequence
   ;;           [F14 <key>]. F14 is evdev KEY_F14 (184), which reaches X as
-  ;;           keycode 192, i.e. the keysym XF86Launch5; <key> follows as a
-  ;;           separate, unmodified event.
+  ;;           keycode 192, i.e. the keysym XF86Launch5; <key> arrives as a
+  ;;           separate event right after it.
   ;;
   ;; Binding <XF86Launch5> in function-key-map to event-apply-super-modifier
   ;; -- the command behind C-x @ s -- makes Emacs read that next event and
   ;; apply Super to it, so Cmd+X lands as a native s-X. tab and grave are
   ;; missing from the xremap keymap because keyd consumes them upstream;
   ;; Cmd+space is left alone as the run dialog; arrows fall through to
-  ;; xremap's generic block. Shift survives the remap, so Cmd+Shift+X
-  ;; arrives as S-s-<uppercase/symbol-shifted-key>.
-  (define-key function-key-map (kbd "<XF86Launch5>") 'event-apply-super-modifier)
+  ;; xremap's generic block.
+  ;; xremap keeps the other modifiers on BOTH events of the sequence, so
+  ;; Cmd+Alt+X arrives as M-<XF86Launch5> followed by M-<key>. Binding only
+  ;; the bare <XF86Launch5> makes every Cmd+modifier chord die with
+  ;; "M-<XF86Launch5> is undefined", so bind each modifier variant; the
+  ;; Super applied to the second event keeps the rest of the chord intact
+  ;; (Cmd+Alt+X -> M-s-X, Ctrl+Cmd+X -> C-s-x, and so on).
+  (dolist (prefix '("" "M-" "S-" "C-" "M-S-" "M-C-" "C-S-" "M-C-S-"))
+    (define-key function-key-map (kbd (concat prefix "<XF86Launch5>"))
+      'event-apply-super-modifier))
 
   ;; Prelude's s- chords are Mac muscle-memory leftovers from before this
   ;; prefix existed. Drop the ones that aren't useful here, keeping
@@ -86,8 +93,9 @@
              ("s-c" . kill-ring-save)            ; Copy
              ("s-v" . yank)                      ; Paste
              ("s-x" . kill-region)               ; Cut
-             ("s-z" . undo)                      ; Undo (undo-tree remaps it)
-             ("s-Z" . redo)                      ; Redo, Cmd+Shift+Z
+             ("s-z" . my-undo)                   ; Undo
+             ("s-Z" . my-redo)                   ; Redo, Cmd+Shift+Z
+             ("s-M-z" . undo-tree-visualize)
              ("s-s" . save-buffer)               ; Save
              ("s-o" . find-file)                 ; Open
              ("s-w" . kill-this-buffer)          ; Close
@@ -95,9 +103,43 @@
              ("s-f" . isearch-forward)           ; Find
              ("s-g" . isearch-repeat-forward)    ; Find Next
              ("s-G" . isearch-repeat-backward)   ; Find Previous
-             ("s-r" . query-replace)             ; Find & Replace
-             ("s-R" . query-replace-regexp)))              ; Cmd+Shift+]
+             ("s-M-f" . query-replace-regexp)))  ; Replace
     (global-set-key (kbd (car binding)) (cdr binding))))
+
+;; All undo/redo goes through the undo-tree chain; mixing it with the native
+;; chain is what leaves an undo-tree-canary in buffer-undo-list and breaks
+;; undo for the whole buffer.
+;;
+;; Two placement traps:
+;; - the remaps go in undo-tree-map, never in global-map:
+;;   `turn-on-undo-tree-mode' refuses any buffer where [remap undo] is bound,
+;;   so a global remap silently switches undo-tree off everywhere.
+;; - global-undo-tree-mode uses that same heuristic, so it also skips buffers
+;;   that merely rebind C-/. my-undo-tree-enable turns it on regardless,
+;;   except in undo-tree-incompatible-major-modes (term-mode).
+(defun my-undo-tree-enable ()
+  "Force undo-tree-mode on in this buffer, unless it is incompatible."
+  (unless (or (minibufferp)
+              (memq major-mode undo-tree-incompatible-major-modes))
+    (undo-tree-mode 1)))
+
+(defun my-undo ()
+  "Undo through the tree, or natively in buffers without one."
+  (interactive)
+  (call-interactively (if undo-tree-mode 'undo-tree-undo 'undo)))
+
+(defun my-redo ()
+  "Redo through the tree, or natively in buffers without one."
+  (interactive)
+  (call-interactively (if undo-tree-mode 'undo-tree-redo 'undo-redo)))
+
+(eval-after-load 'undo-tree
+  '(progn
+     (define-key undo-tree-map [remap undo-redo] 'undo-tree-redo)
+     (define-key undo-tree-map [remap undo-only] 'undo-tree-undo)
+     (add-hook 'after-change-major-mode-hook 'my-undo-tree-enable)
+     (dolist (buf (buffer-list))
+       (with-current-buffer buf (my-undo-tree-enable)))))
 
 (load-library 'company)
 (load-library 'auto-complete)
@@ -205,7 +247,7 @@
   (let ((my-smerge-prefix-map (make-sparse-keymap)))
     ;; Bind the new prefix to `my-smerge-prefix-map`
     (define-key smerge-mode-map (kbd "H-m") my-smerge-prefix-map)
-    
+
     ;; Iterate over `smerge-basic-map` and rebind keys under the new prefix
     (map-keymap
       (lambda (key command)
