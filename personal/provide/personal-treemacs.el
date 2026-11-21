@@ -65,10 +65,9 @@ inside it, otherwise /."
 
 (defun my/treemacs-root-label (root)
   "Return the label to display for ROOT."
-  (cond
-   ((string= root "/") "/")
-   ((string= root (directory-file-name (expand-file-name "~/"))) "~")
-   (t (file-name-nondirectory root))))
+  (if (string= root "/")
+      "/"
+    (file-name-nondirectory root)))
 
 (defun my/treemacs-root-name (fn path _name)
   "Display PATH using a sensible label instead of its default NAME."
@@ -82,12 +81,18 @@ inside it, otherwise /."
                              (treemacs-current-workspace)))))
     (treemacs-project->path project)))
 
+(defun my/treemacs--current-root-parent ()
+  "Return the parent directory of the current Treemacs root, if any."
+  (when-let* ((root (my/treemacs--current-root)))
+    (unless (string= root "/")
+      (directory-file-name (file-name-directory (directory-file-name root))))))
+
 (defun my/treemacs--update-header ()
-  "Show the current root path in the Treemacs header."
+  "Show the parent of the current root in the Treemacs header."
   (when-let* ((buffer (treemacs-get-local-buffer)))
     (with-current-buffer buffer
       (setq header-line-format
-            (when (my/treemacs--current-root)
+            (when (my/treemacs--current-root-parent)
               treemacs-user-header-line-format)))))
 
 (defun my/treemacs--expand-root ()
@@ -103,15 +108,15 @@ inside it, otherwise /."
             (treemacs--expand-root-node position)))))))
 
 (defun my/treemacs-path-header ()
-  "Return a clickable header showing the current Treemacs root path."
-  (when-let* ((root (my/treemacs--current-root)))
+  "Return a clickable header showing the parent of the current root."
+  (when-let* ((parent (my/treemacs--current-root-parent)))
     (let ((map (make-sparse-keymap)))
       (define-key map [header-line mouse-1]
         (lambda (event)
           (interactive "e")
           (select-window (posn-window (event-start event)))
           (my/treemacs-root-up)))
-      (propertize (concat " " (abbreviate-file-name root) " ")
+      (propertize (concat " " parent " ")
                   'face 'treemacs-directory-face
                   'mouse-face 'highlight
                   'help-echo "Go to parent directory"
