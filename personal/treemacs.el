@@ -38,25 +38,30 @@
                     (car (my/treemacs--editor-windows)))))
     (and window (window-buffer window))))
 
-(defun my/treemacs-root ()
-  "Return the Treemacs root for the current buffer.
+(defun my/treemacs-root-for-path (path)
+  "Return the Treemacs root for PATH.
 Use the current Git repository when inside one, otherwise $HOME when
 inside it, otherwise /."
+  (let* ((file (expand-file-name path))
+         (git-root (ignore-errors (vc-git-root file)))
+         (home (expand-file-name "~/")))
+    (cond
+     (git-root
+      (directory-file-name (expand-file-name git-root)))
+     ((file-in-directory-p file home)
+      (directory-file-name home))
+     (t "/"))))
+
+(defun my/treemacs-root ()
+  "Return the Treemacs root for the current buffer."
   (unless (minibufferp)
     (if (and my/treemacs-manual-root
              (eq (current-buffer) my/treemacs-manual-root-buffer))
         my/treemacs-manual-root
       (setq my/treemacs-manual-root nil
             my/treemacs-manual-root-buffer nil)
-      (let* ((file (expand-file-name (or (buffer-file-name) default-directory)))
-             (git-root (ignore-errors (vc-git-root file)))
-             (home (expand-file-name "~/")))
-        (cond
-         (git-root
-          (directory-file-name (expand-file-name git-root)))
-         ((file-in-directory-p file home)
-          (directory-file-name home))
-         (t "/"))))))
+      (my/treemacs-root-for-path
+       (or (buffer-file-name) default-directory)))))
 
 (defun my/treemacs-root-label (root)
   "Return the label to display for ROOT."
@@ -68,7 +73,8 @@ inside it, otherwise /."
 (defun my/treemacs-root-name (fn path _name)
   "Display PATH using a sensible label instead of its default NAME."
   (funcall fn path (my/treemacs-root-label path))
-  (my/treemacs--update-header))
+  (my/treemacs--update-header)
+  (my/treemacs--expand-root))
 
 (defun my/treemacs--above-root-p ()
   "Return non-nil when the Treemacs root is not /."
@@ -84,6 +90,18 @@ inside it, otherwise /."
       (setq header-line-format
             (when (my/treemacs--above-root-p)
               treemacs-user-header-line-format)))))
+
+(defun my/treemacs--expand-root ()
+  "Ensure the current project root node is expanded."
+  (when-let* ((buffer (treemacs-get-local-buffer)))
+    (with-current-buffer buffer
+      (when-let* ((project (car (treemacs-workspace->projects
+                                 (treemacs-current-workspace))))
+                  (position (treemacs-project->position project)))
+        (save-excursion
+          (goto-char position)
+          (unless (treemacs-is-node-expanded? position)
+            (treemacs--expand-root-node position)))))))
 
 (defun my/treemacs-dotdot-header ()
   "Return a clickable `..' header for Treemacs when not at /."
@@ -101,19 +119,29 @@ inside it, otherwise /."
                   'local-map map))))
 
 (defun my/treemacs-root-up (&optional _)
-  "Move the Treemacs root one directory up."
+  "Move to the root resolved from the parent of the current root.
+Keep the previous root visible and expanded."
   (interactive)
   (when-let* ((project (car (treemacs-workspace->projects
                              (treemacs-current-workspace))))
               (old-root (treemacs-project->path project)))
     (unless (string= old-root "/")
-      (let ((new-root (directory-file-name (file-name-directory old-root)))
-            (anchor (my/treemacs--anchor-buffer)))
-        (setq my/treemacs-manual-root new-root
-              my/treemacs-manual-root-buffer anchor)
-        (goto-char (treemacs-project->position project))
-        (treemacs-root-up)
-        (my/treemacs--update-header)))))
+      (let* ((parent (directory-file-name (file-name-directory old-root)))
+             (new-root (my/treemacs-root-for-path parent)))
+        (unless (string= old-root new-root)
+          (setq my/treemacs-manual-root new-root
+                my/treemacs-manual-root-buffer (my/treemacs--anchor-buffer))
+          (treemacs-do-remove-project-from-workspace
+           project :ignore-last-project-restriction)
+          (treemacs--reset-dom)
+          (treemacs-do-add-project-to-workspace
+           new-root (my/treemacs-root-label new-root))
+          (my/treemacs--expand-root)
+          (when (treemacs-goto-file-node old-root)
+            (when-let* ((button (treemacs-current-button)))
+              (when (eq 'dir-node-closed (treemacs-button-get button :state))
+                (treemacs-toggle-node))))
+          (my/treemacs--update-header))))))
 
 (defun my/treemacs-select-window (n)
   "Select window N, with Treemacs always being window 1."
@@ -147,6 +175,49 @@ inside it, otherwise /."
     (treemacs-visit-node-horizontal-split))
   (treemacs--evade-image))
 
+(defun my/treemacs-switch-to-buffer-advice (fn buffer &optional norecord force-same-window)
+  "Run FN in the main editor window when switching from Treemacs."
+  (if (bound-and-true-p treemacs--in-this-buffer)
+      (let ((window (or (get-mru-window (selected-frame) nil :not-selected)
+                        (car (my/treemacs--editor-windows)))))
+        (if window
+            (progn
+              (select-window window)
+              (funcall fn buffer norecord force-same-window))
+          (funcall fn buffer norecord force-same-window)))
+    (funcall fn buffer norecord force-same-window)))
+
+(unless (advice-member-p #'my/treemacs-switch-to-buffer-advice 'switch-to-buffer)
+  (advice-add 'switch-to-buffer :around #'my/treemacs-switch-to-buffer-advice))
+
+(defun my/treemacs-silence-processes ()
+  "Make Treemacs child processes not block Emacs exit."
+  (dolist (process (process-list))
+    (when (ignore-errors (string-prefix-p "Treemacs " (process-name process)))
+      (set-process-query-on-exit-flag process nil))))
+
+(defun my/treemacs-no-query-on-exit (fn &rest args)
+  "Create a process and disable exit queries for Treemacs processes."
+  (let ((process (apply fn args)))
+    (when (and process
+               (ignore-errors (string-prefix-p "Treemacs " (process-name process))))
+      (set-process-query-on-exit-flag process nil))
+    process))
+
+(unless (advice-member-p #'my/treemacs-no-query-on-exit 'make-process)
+  (advice-add 'make-process :around #'my/treemacs-no-query-on-exit))
+(unless (advice-member-p #'my/treemacs-no-query-on-exit 'start-process)
+  (advice-add 'start-process :around #'my/treemacs-no-query-on-exit))
+
+(defun my/treemacs-kill-processes ()
+  "Kill any remaining Treemacs child processes."
+  (dolist (process (process-list))
+    (when (ignore-errors (string-prefix-p "Treemacs " (process-name process)))
+      (ignore-errors (delete-process process)))))
+
+(my/treemacs-silence-processes)
+(add-hook 'kill-emacs-hook #'my/treemacs-kill-processes)
+
 (defun my/treemacs-disable-line-numbers ()
   "Disable line numbers in the Treemacs buffer."
   (display-line-numbers-mode -1)
@@ -158,7 +229,9 @@ inside it, otherwise /."
   (when (treemacs-workspace->is-empty?)
     (when-let* ((root (my/treemacs-root)))
       (treemacs-add-project-to-workspace root (my/treemacs-root-label root))))
-  (treemacs-start-on-boot))
+  (treemacs-start-on-boot)
+  (my/treemacs--expand-root)
+  (my/treemacs--update-header))
 
 (use-package treemacs
   :ensure t
@@ -170,6 +243,7 @@ inside it, otherwise /."
         treemacs-no-delete-other-windows t
         treemacs-is-never-other-window t
         treemacs-project-follow-into-home t
+        treemacs-expand-after-init nil
         treemacs-user-header-line-format
         '("%e" (:eval (my/treemacs-dotdot-header)))
         treemacs--find-user-project-functions (list #'my/treemacs-root))
@@ -177,6 +251,7 @@ inside it, otherwise /."
     (advice-add 'treemacs--show-single-project :around #'my/treemacs-root-name))
   (add-hook 'treemacs-mode-hook #'my/treemacs-disable-line-numbers)
   (add-hook 'treemacs-post-buffer-init-hook #'my/treemacs--update-header)
+  (add-hook 'treemacs-post-buffer-init-hook #'my/treemacs--expand-root)
   (define-key treemacs-mode-map [mouse-1] #'treemacs-single-click-expand-action)
   (define-key treemacs-mode-map [H-mouse-1] #'my/treemacs-mouse-horizontal-split)
   (define-key treemacs-mode-map (kbd "^") #'my/treemacs-root-up)
@@ -184,9 +259,7 @@ inside it, otherwise /."
   (treemacs-project-follow-mode 1)
   (treemacs-filewatch-mode 1)
   (when (executable-find "git")
-    (if (executable-find "python3")
-        (treemacs-git-mode 'deferred)
-      (treemacs-git-mode 'simple)))
+    (treemacs-git-mode 'simple))
   (treemacs-run-in-every-buffer
    (setq header-line-format treemacs-user-header-line-format)))
 
