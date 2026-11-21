@@ -269,3 +269,20 @@
 (setq mouse-wheel-scroll-amount '(1 ((shift) . hscroll) ((meta) . nil)))
 (global-set-key (kbd "C-<wheel-down>") 'mwheel-scroll)
 (global-set-key (kbd "C-<wheel-up>") 'mwheel-scroll)
+
+(global-set-key (kbd "s-e") #'treemacs-select-window)
+
+(defun my/treemacs--make-window-selector (n)
+  "Return a command that selects Treemacs window number N."
+  (lambda ()
+    (interactive)
+    (my/treemacs-select-window n)))
+
+(dolist (n (number-sequence 1 9))
+  (global-set-key (kbd (format "s-%d" n))
+                  (my/treemacs--make-window-selector n)))
+
+(with-eval-after-load 'treemacs
+  (define-key treemacs-mode-map [mouse-1] #'treemacs-single-click-expand-action)
+  (define-key treemacs-mode-map [H-mouse-1] #'my/treemacs-mouse-horizontal-split)
+  (define-key treemacs-mode-map (kbd "^") #'my/treemacs-root-up))

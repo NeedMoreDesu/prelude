@@ -1,5 +1,6 @@
 ;; -*- lexical-binding: t; -*-
 (require 'load-library)
+(require 'personal-treemacs)
 
 (setq kill-ring-max 300)
 (setq undo-limit 104857600) ; 100 megs

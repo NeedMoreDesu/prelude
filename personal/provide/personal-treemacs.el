@@ -1,4 +1,4 @@
-;;; treemacs.el --- Treemacs sidebar rooted at Git/home/root -*- lexical-binding: t; -*-
+;;; personal-treemacs.el --- Treemacs sidebar rooted at Git/home/root -*- lexical-binding: t; -*-
 
 (require 'vc-git)
 
@@ -76,19 +76,18 @@ inside it, otherwise /."
   (my/treemacs--update-header)
   (my/treemacs--expand-root))
 
-(defun my/treemacs--above-root-p ()
-  "Return non-nil when the Treemacs root is not /."
+(defun my/treemacs--current-root ()
+  "Return the current Treemacs project root, if any."
   (when-let* ((project (car (treemacs-workspace->projects
-                             (treemacs-current-workspace))))
-              (root (treemacs-project->path project)))
-    (not (string= root "/"))))
+                             (treemacs-current-workspace)))))
+    (treemacs-project->path project)))
 
 (defun my/treemacs--update-header ()
-  "Show the `..' header only when there is a parent directory."
+  "Show the current root path in the Treemacs header."
   (when-let* ((buffer (treemacs-get-local-buffer)))
     (with-current-buffer buffer
       (setq header-line-format
-            (when (my/treemacs--above-root-p)
+            (when (my/treemacs--current-root)
               treemacs-user-header-line-format)))))
 
 (defun my/treemacs--expand-root ()
@@ -103,16 +102,16 @@ inside it, otherwise /."
           (unless (treemacs-is-node-expanded? position)
             (treemacs--expand-root-node position)))))))
 
-(defun my/treemacs-dotdot-header ()
-  "Return a clickable `..' header for Treemacs when not at /."
-  (when (my/treemacs--above-root-p)
+(defun my/treemacs-path-header ()
+  "Return a clickable header showing the current Treemacs root path."
+  (when-let* ((root (my/treemacs--current-root)))
     (let ((map (make-sparse-keymap)))
       (define-key map [header-line mouse-1]
         (lambda (event)
           (interactive "e")
           (select-window (posn-window (event-start event)))
           (my/treemacs-root-up)))
-      (propertize " .. "
+      (propertize (concat " " (abbreviate-file-name root) " ")
                   'face 'treemacs-directory-face
                   'mouse-face 'highlight
                   'help-echo "Go to parent directory"
@@ -157,12 +156,6 @@ Keep the previous root visible and expanded."
       (if window
           (select-window window)
         (user-error "No window %d" n)))))
-
-(defun my/treemacs--make-window-selector (n)
-  "Return a command that selects Treemacs window number N."
-  (lambda ()
-    (interactive)
-    (my/treemacs-select-window n)))
 
 (defun my/treemacs-mouse-horizontal-split (event)
   "Open the node clicked in EVENT in a horizontal split."
@@ -245,16 +238,13 @@ Keep the previous root visible and expanded."
         treemacs-project-follow-into-home t
         treemacs-expand-after-init nil
         treemacs-user-header-line-format
-        '("%e" (:eval (my/treemacs-dotdot-header)))
+        '("%e" (:eval (my/treemacs-path-header)))
         treemacs--find-user-project-functions (list #'my/treemacs-root))
   (unless (advice-member-p #'my/treemacs-root-name 'treemacs--show-single-project)
     (advice-add 'treemacs--show-single-project :around #'my/treemacs-root-name))
   (add-hook 'treemacs-mode-hook #'my/treemacs-disable-line-numbers)
   (add-hook 'treemacs-post-buffer-init-hook #'my/treemacs--update-header)
   (add-hook 'treemacs-post-buffer-init-hook #'my/treemacs--expand-root)
-  (define-key treemacs-mode-map [mouse-1] #'treemacs-single-click-expand-action)
-  (define-key treemacs-mode-map [H-mouse-1] #'my/treemacs-mouse-horizontal-split)
-  (define-key treemacs-mode-map (kbd "^") #'my/treemacs-root-up)
   (treemacs-follow-mode 1)
   (treemacs-project-follow-mode 1)
   (treemacs-filewatch-mode 1)
@@ -267,11 +257,7 @@ Keep the previous root visible and expanded."
   :after (treemacs magit)
   :ensure t)
 
-(dolist (n (number-sequence 1 9))
-  (global-set-key (kbd (format "s-%d" n))
-                  (my/treemacs--make-window-selector n)))
-
 (add-hook 'emacs-startup-hook #'my/treemacs-start)
 
 (provide 'personal-treemacs)
-;;; treemacs.el ends here
+;;; personal-treemacs.el ends here
