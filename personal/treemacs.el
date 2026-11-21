@@ -163,7 +163,6 @@ inside it, otherwise /."
 (use-package treemacs
   :ensure t
   :defer t
-  :bind (("s-e" . treemacs-select-window))
   :config
   (setq treemacs-position 'left
         treemacs-width 35
@@ -179,8 +178,8 @@ inside it, otherwise /."
   (add-hook 'treemacs-mode-hook #'my/treemacs-disable-line-numbers)
   (add-hook 'treemacs-post-buffer-init-hook #'my/treemacs--update-header)
   (define-key treemacs-mode-map [mouse-1] #'treemacs-single-click-expand-action)
-  (define-key treemacs-mode-map [M-mouse-1] #'my/treemacs-mouse-horizontal-split)
-  (define-key treemacs-mode-map (kbd "M-H") #'my/treemacs-root-up)
+  (define-key treemacs-mode-map [H-mouse-1] #'my/treemacs-mouse-horizontal-split)
+  (define-key treemacs-mode-map (kbd "^") #'my/treemacs-root-up)
   (treemacs-follow-mode 1)
   (treemacs-project-follow-mode 1)
   (treemacs-filewatch-mode 1)
