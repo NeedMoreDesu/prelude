@@ -55,6 +55,7 @@
 
 (add-to-list 'auto-mode-alist '("\\.pac\\'" . javascript-mode))
 
+(add-to-list 'default-frame-alist '(fullscreen . maximized))
 (set-frame-parameter nil 'fullscreen 'maximized)
 
 (load-library 'reverse-im)

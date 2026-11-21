@@ -219,17 +219,19 @@ Keep the previous root visible and expanded."
 (defun my/treemacs-disable-line-numbers ()
   "Disable line numbers in the Treemacs buffer."
   (display-line-numbers-mode -1)
-  (setq-local display-line-numbers nil))
+  (setq-local display-line-numbers nil)
+  (setq-local which-func-mode nil))
 
 (defun my/treemacs-start ()
   "Start Treemacs, seeding an empty workspace with the current root."
   (require 'treemacs)
-  (when (treemacs-workspace->is-empty?)
-    (when-let* ((root (my/treemacs-root)))
-      (treemacs-add-project-to-workspace root (my/treemacs-root-label root))))
-  (treemacs-start-on-boot)
-  (my/treemacs--expand-root)
-  (my/treemacs--update-header))
+  (unless (treemacs-get-local-window)
+    (when (treemacs-workspace->is-empty?)
+      (when-let* ((root (my/treemacs-root)))
+        (treemacs-add-project-to-workspace root (my/treemacs-root-label root))))
+    (treemacs-start-on-boot)
+    (my/treemacs--expand-root)
+    (my/treemacs--update-header)))
 
 (use-package treemacs
   :ensure t
@@ -262,7 +264,22 @@ Keep the previous root visible and expanded."
   :after (treemacs magit)
   :ensure t)
 
-(add-hook 'emacs-startup-hook #'my/treemacs-start)
+(defun my/treemacs-start-on-client-frame ()
+  "Start Treemacs in a frame created or reused by emacsclient.
+Wait until the client has finished switching to its buffers, so the
+Treemacs side window does not get reused for a file opened by the client."
+  (let ((frame (selected-frame)))
+    (run-at-time
+     0 nil
+     (lambda ()
+       (when (frame-live-p frame)
+         (with-selected-frame frame
+           (my/treemacs-start)))))))
+
+(if (daemonp)
+    (add-hook 'server-after-make-frame-hook
+              #'my/treemacs-start-on-client-frame)
+  (add-hook 'emacs-startup-hook #'my/treemacs-start))
 
 (provide 'personal-treemacs)
 ;;; personal-treemacs.el ends here
