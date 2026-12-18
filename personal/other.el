@@ -76,6 +76,16 @@
 
 (setq dired-listing-switches "-lat") ; dired sort by date as default
 
+(defun boxxo ()
+  "Open boxxo's home directory in Dired over TRAMP.
+
+boxxo is the SSH alias for the headless mini-PC (see `~/.ssh/config');
+TRAMP shells out to the real ssh, so the alias supplies host, user, and
+identity file.  The first connect is slow while TRAMP stages its helper on
+the box; later opens reuse the connection."
+  (interactive)
+  (dired "/ssh:boxxo:/home/boxxo/"))
+
 ;;; auto-complete: repair ac-source-abbrev, which Emacs 31 broke.
 ;;
 ;; WHEN: 2026-11-09, found while wiring up the Cmd->s- prefix
