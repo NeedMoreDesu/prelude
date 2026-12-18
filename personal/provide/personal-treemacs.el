@@ -228,15 +228,98 @@ Keep the previous root visible and expanded."
   (setq-local which-func-mode nil))
 
 (defun my/treemacs-start ()
-  "Start Treemacs, seeding an empty workspace with the current root."
-  (require 'treemacs)
-  (unless (treemacs-get-local-window)
-    (when (treemacs-workspace->is-empty?)
-      (when-let* ((root (my/treemacs-root)))
-        (treemacs-add-project-to-workspace root (my/treemacs-root-label root))))
-    (treemacs-start-on-boot)
-    (my/treemacs--expand-root)
-    (my/treemacs--update-header)))
+  "Start Treemacs, seeding an empty workspace with the current root.
+Does nothing in a non-GUI (terminal) frame: Treemacs is a GUI sidebar and
+its window management does not make sense in a terminal."
+  (when (display-graphic-p)
+    (require 'treemacs)
+    (unless (treemacs-get-local-window)
+      (when (treemacs-workspace->is-empty?)
+        (when-let* ((root (my/treemacs-root)))
+          (treemacs-add-project-to-workspace root (my/treemacs-root-label root))))
+      (treemacs-start-on-boot)
+      (my/treemacs--expand-root)
+      (my/treemacs--update-header))))
+
+(defvar my/treemacs--hidden-by-remote nil
+  "Non-nil when Treemacs was auto-hidden because the selected buffer is remote.")
+
+(defun my/treemacs--remote-buffer-p (buffer)
+  "Return non-nil if BUFFER is a remote (TRAMP) buffer.
+
+A buffer counts as remote when the thing it visits is remote.  File buffers
+expose that through `buffer-file-name', but Dired buffers visit a *directory*
+and have no `buffer-file-name'; their `default-directory' is the (possibly
+remote) directory on display.  So check the file first and fall back to
+`default-directory', which also covers Dired and any other non-file buffer
+visiting a remote location."  
+  (and (buffer-live-p buffer)
+       (let ((path (or (buffer-file-name buffer)
+                       (buffer-local-value 'default-directory buffer))))
+         (and path (file-remote-p path)))))
+
+(defun my/treemacs--update-visibility ()
+  "Keep Treemacs visible only where it makes sense: GUI frames, local buffers.
+
+Two rules, both idempotent so `post-command-hook' is safe (the window is
+only touched when the state actually changes):
+
+- A terminal frame never shows Treemacs; it is a GUI sidebar, so if one is
+  open there it is removed (this also covers manually invoking
+  `treemacs-select-window' / `M-x treemacs' in a terminal).
+- A remote (TRAMP) buffer never shows Treemacs, because its git/filewatch
+  integration cannot work over TRAMP and would wedge Emacs.  The window is
+  removed to reclaim the space and restored, without stealing focus, when a
+  local buffer becomes current.  Only that remote-hide is remembered, so a
+  Treemacs window the user closed by hand is never forced back open.  The
+  terminal branch above deliberately does not touch this flag, keeping the
+  GUI restore state intact across frames."
+  (when (featurep 'treemacs)
+    (let* ((win (treemacs-get-local-window))
+           (gui (display-graphic-p))
+           (remote-p (my/treemacs--remote-buffer-p
+                      (window-buffer (selected-window)))))
+      (cond
+       ;; Terminal frame: Treemacs should never be here.
+       ((and win (not gui))
+        (ignore-errors (delete-window win)))
+       ;; Remote buffer in a GUI frame: hide it and remember to restore.
+       ((and win gui remote-p)
+        (ignore-errors (delete-window win))
+        (setq my/treemacs--hidden-by-remote
+              (and (not (treemacs-get-local-window)) t)))
+       ;; Back on a local buffer in a GUI frame: restore what we hid.
+       ((and (null win) gui (not remote-p) my/treemacs--hidden-by-remote)
+        (setq my/treemacs--hidden-by-remote nil)
+        (let ((editor (selected-window)))
+          (ignore-errors (treemacs-select-window))
+          (when (window-live-p editor)
+            (select-window editor))))))))
+
+(add-hook 'post-command-hook #'my/treemacs--update-visibility)
+
+(defun my/treemacs--apply-header-line ()
+  "Set `header-line-format' in every Treemacs file-tree buffer.
+
+  This inlines the body of
+
+    (treemacs-run-in-every-buffer
+     (setq header-line-format treemacs-user-header-line-format))
+
+  `treemacs-run-in-every-buffer' is a macro from treemacs, which is not loaded
+  when this file is byte-compiled; the compiler then treats the macro as an
+  ordinary function call and it fails at runtime with \"Invalid function\".  A
+  plain function body only *calls* Treemacs functions, which resolve at runtime.
+  (The macro also binds `treemacs-override-workspace' per buffer; that only
+  matters for bodies calling `treemacs-current-workspace', which this one does
+  not, so it is omitted here.)  Walk `treemacs--scope-storage': an alist whose
+  cdr is the scope shelf."
+  (dolist (it treemacs--scope-storage)
+    (let* ((shelf (cdr it))
+           (buffer (treemacs-scope-shelf->buffer shelf)))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (setq header-line-format treemacs-user-header-line-format))))))
 
 (use-package treemacs
   :ensure t
@@ -262,8 +345,7 @@ Keep the previous root visible and expanded."
   (treemacs-filewatch-mode 1)
   (when (executable-find "git")
     (treemacs-git-mode 'simple))
-  (treemacs-run-in-every-buffer
-   (setq header-line-format treemacs-user-header-line-format)))
+  (my/treemacs--apply-header-line))
 
 (use-package treemacs-magit
   :after (treemacs magit)
