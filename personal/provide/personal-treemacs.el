@@ -41,16 +41,21 @@
 (defun my/treemacs-root-for-path (path)
   "Return the Treemacs root for PATH.
 Use the current Git repository when inside one, otherwise $HOME when
-inside it, otherwise /."
-  (let* ((file (expand-file-name path))
-         (git-root (ignore-errors (vc-git-root file)))
-         (home (expand-file-name "~/")))
-    (cond
-     (git-root
-      (directory-file-name (expand-file-name git-root)))
-     ((file-in-directory-p file home)
-      (directory-file-name home))
-     (t "/"))))
+inside it, otherwise /.  Remote (TRAMP) paths return nil: Treemacs must
+never root, render, or filewatch a remote directory, because that drives
+synchronous TRAMP traffic (vc-git-root, directory listings, file-watchers)
+that wedges Emacs.  Returning nil makes project-follow and the startup
+seeder skip the buffer entirely (they treat a nil root as \"no project\")."
+  (when (and path (not (file-remote-p path)))
+    (let* ((file (expand-file-name path))
+           (git-root (ignore-errors (vc-git-root file)))
+           (home (expand-file-name "~/")))
+      (cond
+       (git-root
+        (directory-file-name (expand-file-name git-root)))
+       ((file-in-directory-p file home)
+        (directory-file-name home))
+       (t "/")))))
 
 (defun my/treemacs-root ()
   "Return the Treemacs root for the current buffer."
