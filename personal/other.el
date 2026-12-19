@@ -91,10 +91,16 @@ the box; later opens reuse the connection."
 ;; `tramp-methods').  Routing root@<host> through ssh with this proxy alist is
 ;; what lets /sudo:<host>:<path> elevate on a remote machine -- TRAMP ssh's to
 ;; <host> (via ~/.ssh/config) and sudo's to root there.  `sudo' below relies
-;; on it; TRAMP canonicalises /sudo:<host>: to /sudo:root@<host>:, which is the
-;; "root" user this proxy matches.
+;; on it; TRAMP canonicalises /sudo:<host>: to /sudo:root@<host>:.
+;;
+;; The first entry exempts the *local* host: without it the general rule would
+;; also catch root@<local>, turning local sudo into a (failing) ssh hop to the
+;; local machine.  A nil PROXY means "no hop", so local sudo runs sudo locally.
+;; Rules are matched in order and the first match wins, so the local exemption
+;; must come before the general root rule.
 (setq-default tramp-default-proxies-alist
-              '((".*" "\\`root\\'" "/ssh:%h:")))
+              `((,(regexp-quote (system-name)) nil nil)
+                (nil "\\`root\\'" "/ssh:%h:")))
 
 (defun sudo ()
   "Re-open the current file or Dired directory with root (sudo) privileges.
