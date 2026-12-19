@@ -14,6 +14,12 @@
 (auto-fill-mode -1)
 (setq-default truncate-lines nil)
 (setq-default truncate-partial-width-windows nil)
+;; magit-section-mode (magit-section.el) forces buffer-local `truncate-lines`
+;; to t in every Magit buffer, overriding the global nil above, so diff and
+;; revision lines get cut off at the window edge instead of wrapping.  The
+;; mode hook runs after the mode body, so undo it there.  This hook fires
+;; for all Magit buffers (status/log/diff/revision).
+(add-hook 'magit-section-mode-hook (lambda () (setq truncate-lines nil)))
 (setq-default indent-tabs-mode nil)
 (setq-default tab-always-indent t)
 (global-display-line-numbers-mode 1)
