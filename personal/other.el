@@ -86,6 +86,29 @@ the box; later opens reuse the connection."
   (interactive)
   (dired "/ssh:boxxo:/home/boxxo/"))
 
+(defun sudo ()
+  "Re-open the current file or Dired directory with root (sudo) privileges.
+
+The buffer's file -- or, in Dired, the directory it lists -- is re-opened
+through TRAMP's `sudo' method as /sudo::<path>, i.e. edited as root on this
+machine.
+
+TRAMP's `sudo' method is local-only: it runs `sudo' on the local host and
+never opens a connection to a remote host (see the `sudo' entry in
+`tramp-methods'), so a remote (TRAMP) buffer cannot be sudo-elevated this way;
+this command signals an error for those instead of doing something surprising."
+  (interactive)
+  (let ((target (cond
+                 ((derived-mode-p 'dired-mode) default-directory)
+                 ((buffer-file-name) (buffer-file-name))
+                 (t (user-error "Buffer does not visit a file or directory")))))
+    (when (file-remote-p target)
+      (user-error "TRAMP's sudo method is local-only; cannot sudo-elevate remote %s" target))
+    (let ((sudo-path (format "/sudo::%s" target)))
+      (if (file-directory-p target)
+          (dired sudo-path)
+        (find-file sudo-path)))))
+
 ;;; auto-complete: repair ac-source-abbrev, which Emacs 31 broke.
 ;;
 ;; WHEN: 2026-11-09, found while wiring up the Cmd->s- prefix
