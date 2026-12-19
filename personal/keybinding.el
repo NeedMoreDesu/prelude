@@ -4,6 +4,12 @@
 (when (eq system-type 'darwin)
   (setq mac-right-command-modifier 'hyper))
 
+;; C-<escape> acts as if ESC ESC ESC were typed, which is bound to
+;; `keyboard-escape-quit' -- a cancel/escape key that leaves the plain ESC
+;; prefix alone (terminal Emacs needs ESC for Meta).  Terminals typically send
+;; the same byte as ESC for Ctrl+Esc, so this is effectively a GUI binding.
+(define-key key-translation-map (kbd "C-<escape>") (kbd "ESC ESC ESC"))
+
 (defun dired-here ()
   (interactive)
   (dired "."))
@@ -286,3 +292,78 @@
   (define-key treemacs-mode-map [mouse-1] #'treemacs-single-click-expand-action)
   (define-key treemacs-mode-map [H-mouse-1] #'my/treemacs-mouse-horizontal-split)
   (define-key treemacs-mode-map (kbd "^") #'my/treemacs-root-up))
+
+;; --- Sticky modifiers: apply s- / H- to only the NEXT keypress -------------
+;;
+;; A terminal has no Hyper or Super key, so the H- and s- bindings in this
+;; file are unreachable in `emacs -nw'.  These commands are the workaround:
+;; press the leader, then a key, and that key is re-dispatched as its
+;; s-/H- equivalent.  The modifier is applied by
+;; OR-ing its bit-flag into the key event and pushing the result onto
+;; `unread-command-events' (a global list the command loop drains before the
+;; keyboard), so Emacs runs it through normal key dispatch: existing bindings
+;; fire and nothing is permanently rebound.  The effect is spent on that one
+;; keypress.
+
+(defconst my--super-modifier-bit #x800000
+  "Bit-flag for the Super modifier in an Emacs key event.
+A modified key event is its base character OR-ed with this flag, so s-a is
+the integer for a with this bit set.")
+
+(defconst my--hyper-modifier-bit #x1000000
+  "Bit-flag for the Hyper modifier in an Emacs key event.
+A modified key event is its base character OR-ed with this flag, so H-a is
+the integer for a with this bit set.")
+
+(defun my--sticky-key-name (event)
+  "Return a printable name for EVENT, or a question mark if it has none.
+EVENT is a raw key event from `read-event'; only a plain character event
+(one carrying no modifier bit-flags) gets a name."
+  (if (< event #x110000) (char-to-string event) "?"))
+
+(defun my--sticky-modifier (bit modifier-name)
+  "Read the next key and re-send it with the given modifier applied.
+Run this, then a key: that key is re-dispatched as its MODIFIER-prefixed
+equivalent so existing bindings fire.  BIT is the modifier's bit-flag (see
+`my--super-modifier-bit' and `my--hyper-modifier-bit'); MODIFIER-NAME is
+its short name, used in the prompt and messages.  If the key has no matching
+binding, or is not a plain character, it is passed through unchanged so the
+leader never swallows input."
+  (let ((event (read-event (format "Sticky-%s -- next key: " modifier-name))))
+    (cond
+     ((null event)
+      (message "Sticky-%s cancelled" modifier-name))
+     ((not (integerp event))
+      ;; Function keys, arrows and mouse events arrive as symbols or vectors;
+      ;; they have no meaningful s-/H- form, so pass them straight through.
+      (push event unread-command-events)
+      (message "Sticky-%s: that key passed through unchanged" modifier-name))
+     (t
+      (let ((modified (logior event bit)))
+        (if (key-binding (vector modified))
+            (progn
+              (push modified unread-command-events)
+              (message "%s-%s" modifier-name (my--sticky-key-name event)))
+          (push event unread-command-events)
+          (message "No %s-%s binding; sent that key through unchanged"
+                   modifier-name (my--sticky-key-name event))))))))
+
+(defun my/sticky-super ()
+  "Apply Super to the next keypress only.
+Run this, then a key, and Emacs re-dispatches that key as its s- equivalent
+so any s- binding for it fires.  This is how the s- keys (the s-1..s-9
+window selectors, s-e for Treemacs, ...) are reached in a terminal, which
+has no Super modifier.  Bound to M-[."
+  (interactive)
+  (my--sticky-modifier my--super-modifier-bit "s"))
+
+(defun my/sticky-hyper ()
+  "Apply Hyper to the next keypress only.
+Run this, then a key, and Emacs re-dispatches that key as its H- equivalent
+so any H- binding for it fires.  This is how the H- keys are reached in a
+terminal, which has no native Hyper modifier.  Bound to M-]."
+  (interactive)
+  (my--sticky-modifier my--hyper-modifier-bit "H"))
+
+(global-set-key (kbd "M-[") #'my/sticky-super)
+(global-set-key (kbd "M-]") #'my/sticky-hyper)
