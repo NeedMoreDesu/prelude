@@ -86,25 +86,39 @@ the box; later opens reuse the connection."
   (interactive)
   (dired "/ssh:boxxo:/home/boxxo/"))
 
+;; TRAMP's `sudo' method is local-only on its own: it runs `sudo' on the local
+;; host and never opens a remote connection (see the `sudo' entry in
+;; `tramp-methods').  Routing root@<host> through ssh with this proxy alist is
+;; what lets /sudo:<host>:<path> elevate on a remote machine -- TRAMP ssh's to
+;; <host> (via ~/.ssh/config) and sudo's to root there.  `sudo' below relies
+;; on it; TRAMP canonicalises /sudo:<host>: to /sudo:root@<host>:, which is the
+;; "root" user this proxy matches.
+(setq-default tramp-default-proxies-alist
+              '((".*" "\\`root\\'" "/ssh:%h:")))
+
 (defun sudo ()
   "Re-open the current file or Dired directory with root (sudo) privileges.
 
 The buffer's file -- or, in Dired, the directory it lists -- is re-opened
-through TRAMP's `sudo' method as /sudo::<path>, i.e. edited as root on this
-machine.
+through TRAMP's `sudo' method, i.e. edited as root.
 
-TRAMP's `sudo' method is local-only: it runs `sudo' on the local host and
-never opens a connection to a remote host (see the `sudo' entry in
-`tramp-methods'), so a remote (TRAMP) buffer cannot be sudo-elevated this way;
-this command signals an error for those instead of doing something surprising."
+A local path becomes /sudo::<path>.  A remote (TRAMP) path becomes
+/sudo:<host>:<path>, which depends on `tramp-default-proxies-alist' (set above)
+routing root@<host> through ssh; without that proxy TRAMP rejects remote hosts
+for the sudo method."
   (interactive)
+  (require 'tramp)
   (let ((target (cond
                  ((derived-mode-p 'dired-mode) default-directory)
                  ((buffer-file-name) (buffer-file-name))
                  (t (user-error "Buffer does not visit a file or directory")))))
-    (when (file-remote-p target)
-      (user-error "TRAMP's sudo method is local-only; cannot sudo-elevate remote %s" target))
-    (let ((sudo-path (format "/sudo::%s" target)))
+    (let ((sudo-path
+           (if (file-remote-p target)
+               (let* ((d (tramp-dissect-file-name target t))
+                      (host (tramp-file-name-host d))
+                      (ln (tramp-file-name-localname d)))
+                 (format "/sudo:%s:%s" host ln))
+             (format "/sudo::%s" target))))
       (if (file-directory-p target)
           (dired sudo-path)
         (find-file sudo-path)))))
