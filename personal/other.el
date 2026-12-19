@@ -105,13 +105,20 @@ through TRAMP's `sudo' method, i.e. edited as root.
 A local path becomes /sudo::<path>.  A remote (TRAMP) path becomes
 /sudo:<host>:<path>, which depends on `tramp-default-proxies-alist' (set above)
 routing root@<host> through ssh; without that proxy TRAMP rejects remote hosts
-for the sudo method."
+for the sudo method.  The target is expanded to an absolute path first, so a
+remote `~' resolves to the ssh user's home rather than -- via the root
+connection -- to root's home."
   (interactive)
   (require 'tramp)
   (let ((target (cond
                  ((derived-mode-p 'dired-mode) default-directory)
                  ((buffer-file-name) (buffer-file-name))
                  (t (user-error "Buffer does not visit a file or directory")))))
+    ;; Expand to an absolute path first: a remote `~' must resolve to the ssh
+    ;; user's home (e.g. /home/boxxo).  The sudo connection runs as root, so an
+    ;; unexpanded `~' left in the sudo path would be expanded by TRAMP as root's
+    ;; home (/root) instead.
+    (setq target (expand-file-name target))
     (let ((sudo-path
            (if (file-remote-p target)
                (let* ((d (tramp-dissect-file-name target t))
